@@ -1,0 +1,392 @@
+import SwiftUI
+import AppKit
+
+// MARK: - Modelo
+
+struct AppInstalada: Identifiable, Hashable {
+    let url: URL
+    let nombre: String
+    let bundleID: String?
+    let version: String?
+    var id: URL { url }
+}
+
+struct Resto: Identifiable, Hashable {
+    let url: URL
+    let tipo: String
+    var tamano: Int64
+    let necesitaAdmin: Bool
+    var marcado = true
+    var id: URL { url }
+}
+
+@MainActor
+final class Modelo: ObservableObject {
+    @Published var apps: [AppInstalada] = []
+    @Published var busqueda = ""
+    @Published var elegidaID: URL?
+    @Published var restos: [Resto] = []
+    @Published var tamanoApp: Int64 = 0
+    @Published var buscando = false
+    @Published var cargandoLista = true
+
+    var elegida: AppInstalada? { apps.first { $0.url == elegidaID } }
+
+    var filtradas: [AppInstalada] {
+        let q = busqueda.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return apps }
+        return apps.filter { $0.nombre.localizedCaseInsensitiveContains(q) }
+    }
+
+    var totalMarcado: Int64 { tamanoApp + restos.filter(\.marcado).reduce(0) { $0 + $1.tamano } }
+
+    func cargarApps() {
+        cargandoLista = true
+        Task.detached(priority: .userInitiated) {
+            let lista = Modelo.listarApps()
+            await MainActor.run {
+                let m = Modelo.compartido
+                m.apps = lista
+                m.cargandoLista = false
+            }
+        }
+    }
+
+    static let compartido = Modelo()
+
+    nonisolated static func leerApp(_ url: URL) -> AppInstalada? {
+        guard url.pathExtension == "app" else { return nil }
+        let b = Bundle(url: url)
+        let bid = b?.bundleIdentifier
+        if let bid, bid.hasPrefix("com.apple.") { return nil }   // Las de Apple están protegidas por macOS.
+        let nombre = FileManager.default.displayName(atPath: url.path)
+            .replacingOccurrences(of: ".app", with: "")
+        let version = b?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return AppInstalada(url: url, nombre: nombre, bundleID: bid, version: version)
+    }
+
+    nonisolated static func listarApps() -> [AppInstalada] {
+        let fm = FileManager.default
+        let raices = [URL(fileURLWithPath: "/Applications"),
+                      fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications")]
+        var vistas = Set<URL>()
+        var res: [AppInstalada] = []
+        for raiz in raices {
+            guard let items = try? fm.contentsOfDirectory(at: raiz, includingPropertiesForKeys: [.isDirectoryKey]) else { continue }
+            for u in items {
+                if u.pathExtension == "app" {
+                    if let a = leerApp(u), vistas.insert(u).inserted { res.append(a) }
+                } else if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+                          let sub = try? fm.contentsOfDirectory(at: u, includingPropertiesForKeys: nil) {
+                    // Apps dentro de carpetas (p. ej. /Applications/Utilities o "Adobe …")
+                    for s in sub where s.pathExtension == "app" {
+                        if let a = leerApp(s), vistas.insert(s).inserted { res.append(a) }
+                    }
+                }
+            }
+        }
+        return res.sorted { $0.nombre.localizedCaseInsensitiveCompare($1.nombre) == .orderedAscending }
+    }
+
+    func analizar() {
+        restos = []
+        tamanoApp = 0
+        guard let app = elegida else { return }
+        buscando = true
+        Task.detached(priority: .userInitiated) {
+            let t = tamanoDe(app.url)
+            let r = Modelo.buscarRestos(app)
+            await MainActor.run {
+                let m = Modelo.compartido
+                guard m.elegidaID == app.url else { return }
+                m.tamanoApp = t
+                m.restos = r
+                m.buscando = false
+            }
+        }
+    }
+
+    /// Busca, sin adivinar: solo coincidencias exactas con el identificador o el nombre de la app.
+    nonisolated static func buscarRestos(_ app: AppInstalada) -> [Resto] {
+        let fm = FileManager.default
+        let lib = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library")
+        let sistema = URL(fileURLWithPath: "/Library")
+        let lugares: [(URL, String, Bool)] = [
+            (lib.appendingPathComponent("Application Support"), "Datos de la app", false),
+            (lib.appendingPathComponent("Caches"), "Caché", false),
+            (lib.appendingPathComponent("Preferences"), "Preferencias", false),
+            (lib.appendingPathComponent("Preferences/ByHost"), "Preferencias", false),
+            (lib.appendingPathComponent("Containers"), "Contenedor", false),
+            (lib.appendingPathComponent("Group Containers"), "Contenedor compartido", false),
+            (lib.appendingPathComponent("Saved Application State"), "Estado guardado", false),
+            (lib.appendingPathComponent("Logs"), "Registros", false),
+            (lib.appendingPathComponent("HTTPStorages"), "Datos web", false),
+            (lib.appendingPathComponent("WebKit"), "Datos web", false),
+            (lib.appendingPathComponent("Cookies"), "Cookies", false),
+            (lib.appendingPathComponent("LaunchAgents"), "Arranque automático", false),
+            (lib.appendingPathComponent("Application Scripts"), "Scripts", false),
+            (sistema.appendingPathComponent("Application Support"), "Datos del sistema", true),
+            (sistema.appendingPathComponent("Caches"), "Caché del sistema", true),
+            (sistema.appendingPathComponent("Preferences"), "Preferencias del sistema", true),
+            (sistema.appendingPathComponent("LaunchAgents"), "Arranque automático", true),
+            (sistema.appendingPathComponent("LaunchDaemons"), "Servicio en segundo plano", true),
+            (sistema.appendingPathComponent("PrivilegedHelperTools"), "Ayudante con permisos", true),
+        ]
+        let ids = idsPropios(app)
+        let nombre = app.nombre.lowercased()
+        var res: [Resto] = []
+        var vistas = Set<URL>()
+        for (dir, tipo, admin) in lugares {
+            guard let items = try? fm.contentsOfDirectory(atPath: dir.path) else { continue }
+            let esByHost = dir.lastPathComponent == "ByHost"
+            for item in items {
+                let n = item.lowercased()
+                var coincide = false
+                for id in ids where id.count >= 5 {
+                    // Coincidencia exacta: com.empresa.app, .plist, .savedState, .binarycookies
+                    if [id, id + ".plist", id + ".savedstate", id + ".binarycookies", "group." + id].contains(n) {
+                        coincide = true
+                    }
+                    // EQUIPO.com.empresa.app (contenedores compartidos / scripts): el prefijo no lleva puntos
+                    if n.hasSuffix("." + id), !n.dropLast(id.count + 1).contains(".") { coincide = true }
+                    // ByHost: com.empresa.app.<UUID>.plist
+                    if esByHost, n.hasPrefix(id + "."), n.hasSuffix(".plist"),
+                       !n.dropFirst(id.count + 1).dropLast(6).contains(".") { coincide = true }
+                    if coincide { break }
+                }
+                if !coincide && nombre.count >= 3 {
+                    coincide = n == nombre || n == nombre + ".plist"
+                }
+                guard coincide else { continue }
+                let u = dir.appendingPathComponent(item)
+                guard vistas.insert(u).inserted else { continue }
+                res.append(Resto(url: u, tipo: tipo, tamano: tamanoDe(u), necesitaAdmin: admin))
+            }
+        }
+        return res.sorted { $0.tamano > $1.tamano }
+    }
+
+    /// Identificador de la app y de sus complementos internos (extensiones, ayudantes, servicios).
+    nonisolated static func idsPropios(_ app: AppInstalada) -> Set<String> {
+        var ids = Set<String>()
+        if let b = app.bundleID { ids.insert(b.lowercased()) }
+        let fm = FileManager.default
+        for sub in ["Contents/PlugIns", "Contents/Library/LoginItems", "Contents/XPCServices",
+                    "Contents/Library/LaunchServices", "Contents/Frameworks", "Contents/Helpers", "Contents/Extensions"] {
+            let d = app.url.appendingPathComponent(sub)
+            for item in (try? fm.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? []
+            where ["appex", "app", "xpc", "systemextension"].contains(item.pathExtension) {
+                if let id = Bundle(url: item)?.bundleIdentifier?.lowercased() { ids.insert(id) }
+            }
+        }
+        return ids
+    }
+
+    func desinstalar() {
+        guard let app = elegida else { return }
+        let marcados = restos.filter(\.marcado)
+        let total = tamanoTexto(totalMarcado)
+        let texto = "Se moverán a la Papelera la app y \(marcados.count) archivo(s) relacionado(s) (\(total)).\n\nPodrás recuperarlo todo desde la Papelera mientras no la vacíes."
+        guard confirmar("¿Desinstalar «\(app.nombre)»?", texto, boton: "Mover a la Papelera", peligroso: true) else { return }
+
+        if let bid = app.bundleID {
+            let abiertas = NSRunningApplication.runningApplications(withBundleIdentifier: bid)
+            if !abiertas.isEmpty {
+                guard confirmar("«\(app.nombre)» está abierta", "Hay que cerrarla antes de desinstalarla.", boton: "Cerrar la app") else { return }
+                abiertas.forEach { $0.terminate() }
+                Thread.sleep(forTimeInterval: 1.5)
+            }
+        }
+
+        let urls = [app.url] + marcados.map(\.url)
+        NSWorkspace.shared.recycle(urls) { movidos, error in
+            Task { @MainActor in
+                let m = Modelo.compartido
+                let fallidos = urls.filter { movidos[$0] == nil }
+                if fallidos.isEmpty {
+                    avisar("«\(app.nombre)» desinstalada", "Se movieron \(urls.count) elementos a la Papelera (\(total)).")
+                } else {
+                    let lista = fallidos.prefix(6).map { "• " + rutaCorta($0) }.joined(separator: "\n")
+                    avisar("Algunos elementos no se pudieron mover",
+                           "macOS no dio permiso para:\n\(lista)\n\n\(error?.localizedDescription ?? "")\n\nPuedes darle a Barrido permiso en Ajustes del Sistema › Privacidad y seguridad › Gestión de apps.")
+                }
+                if movidos[app.url] != nil {
+                    m.apps.removeAll { $0.url == app.url }
+                    m.elegidaID = nil
+                    m.restos = []
+                } else {
+                    m.analizar()
+                }
+            }
+        }
+    }
+
+    func soltar(_ urls: [URL]) {
+        guard let u = urls.first(where: { $0.pathExtension == "app" }) else { return }
+        if let a = Modelo.leerApp(u) {
+            if !apps.contains(a) { apps.append(a) }
+            elegidaID = a.url
+        } else {
+            avisar("No se puede desinstalar", "Las apps de Apple vienen con macOS y están protegidas.")
+        }
+    }
+}
+
+// MARK: - Vistas
+
+struct VistaPrincipal: View {
+    @EnvironmentObject var m: Modelo
+    @StateObject private var soltando = Caja(false)
+
+    var body: some View {
+        NavigationSplitView {
+            List(m.filtradas, selection: $m.elegidaID) { a in
+                HStack(spacing: 10) {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: a.url.path))
+                        .resizable().frame(width: 28, height: 28)
+                    Text(a.nombre).lineLimit(1)
+                }
+                .tag(a.url)
+            }
+            .overlay { if m.cargandoLista { ProgressView() } }
+            .searchable(text: $m.busqueda, placement: .sidebar, prompt: "Buscar app")
+            .navigationSplitViewColumnWidth(min: 230, ideal: 260)
+        } detail: {
+            Group {
+                if let app = m.elegida {
+                    Detalle(app: app)
+                } else {
+                    ZonaSoltar(icono: "sparkles", titulo: "Elige una app para desinstalar",
+                               detalle: "Selecciónala en la lista o arrástrala aquí desde el Finder.\nBarrido encontrará también los archivos que deja escondidos.",
+                               activa: soltando.valor)
+                        .padding(40)
+                }
+            }
+            .dropDestination(for: URL.self) { urls, _ in m.soltar(urls); return true } isTargeted: { soltando.valor = $0 }
+        }
+        .frame(minWidth: 820, minHeight: 540)
+        .tint(Color(red: 0.12, green: 0.65, blue: 0.48))
+        .containerBackground(.ultraThinMaterial, for: .window)
+        .onChange(of: m.elegidaID) { _, _ in m.analizar() }
+        .toolbar {
+            Button { m.cargarApps() } label: { Label("Actualizar lista", systemImage: "arrow.clockwise") }
+        }
+    }
+}
+
+struct Detalle: View {
+    let app: AppInstalada
+    @EnvironmentObject var m: Modelo
+
+    var body: some View {
+        VStack(spacing: 0) {
+            List {
+                HStack(spacing: 16) {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
+                        .resizable().frame(width: 72, height: 72)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(app.nombre).font(.system(size: 26, weight: .bold, design: .rounded))
+                        Text([app.version.map { "Versión \($0)" }, app.bundleID].compactMap { $0 }.joined(separator: " · "))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 8)
+                .listRowSeparator(.hidden)
+
+                Section("La app") {
+                    FilaArchivo(icono: "app.fill", tipo: "Aplicación", url: app.url,
+                                tamano: m.buscando ? nil : m.tamanoApp, admin: false, marcado: .constant(true), fija: true)
+                }
+
+                Section {
+                    if m.buscando {
+                        HStack { ProgressView().controlSize(.small); Text("Buscando archivos relacionados…").foregroundStyle(.secondary) }
+                    } else if m.restos.isEmpty {
+                        Label("No deja archivos en la Biblioteca", systemImage: "checkmark.seal")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach($m.restos) { $r in
+                            FilaArchivo(icono: r.necesitaAdmin ? "lock.fill" : "doc.fill", tipo: r.tipo, url: r.url,
+                                        tamano: r.tamano, admin: r.necesitaAdmin, marcado: $r.marcado, fija: false)
+                        }
+                    }
+                } header: {
+                    Text("Archivos que deja escondidos")
+                } footer: {
+                    if m.restos.contains(where: \.necesitaAdmin) {
+                        Text("Los marcados con candado están en la carpeta del sistema: macOS te pedirá tu contraseña.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Liberarás \(tamanoTexto(m.totalMarcado))").font(.headline)
+                    Text("Todo va a la Papelera: puedes recuperarlo si te arrepientes.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(role: .destructive) { m.desinstalar() } label: {
+                    Label("Desinstalar", systemImage: "trash").padding(.horizontal, 8)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.red)
+                .controlSize(.large)
+                .disabled(m.buscando)
+            }
+            .padding(16)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(12)
+        }
+    }
+}
+
+struct FilaArchivo: View {
+    let icono: String
+    let tipo: String
+    let url: URL
+    let tamano: Int64?
+    let admin: Bool
+    @Binding var marcado: Bool
+    let fija: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Toggle("", isOn: $marcado).labelsHidden().disabled(fija)
+            Image(systemName: icono).foregroundStyle(admin ? .orange : .secondary).frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tipo).font(.body.weight(.medium))
+                Text(rutaCorta(url)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer()
+            if let tamano { Text(tamanoTexto(tamano)).monospacedDigit().foregroundStyle(.secondary) }
+            Button { mostrarEnFinder([url]) } label: { Image(systemName: "magnifyingglass") }
+                .buttonStyle(.borderless)
+                .help("Mostrar en el Finder")
+        }
+    }
+}
+
+// MARK: - App
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+@main
+struct BarridoApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @StateObject private var modelo = Modelo.compartido
+
+    var body: some Scene {
+        Window("Barrido", id: "principal") {
+            VistaPrincipal()
+                .environmentObject(modelo)
+                .onAppear { if modelo.apps.isEmpty { modelo.cargarApps() } }
+        }
+        .defaultSize(width: 920, height: 620)
+    }
+}
