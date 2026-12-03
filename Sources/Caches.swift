@@ -17,6 +17,7 @@ extension Modelo {
         elegidaID = nil
         viendoCaches = true
         if caches.isEmpty && !buscandoCaches { buscarCaches() }
+        if limpiezas.isEmpty && !midiendoLimpiezas { medirLimpiezas() }
     }
 
     func buscarCaches() {
@@ -117,6 +118,21 @@ struct VistaCaches: View {
                 .listRowSeparator(.hidden)
 
                 Section {
+                    if m.midiendoLimpiezas && m.limpiezas.isEmpty {
+                        HStack { ProgressView().controlSize(.small); Text("Mirando Docker, npm, Homebrew…").foregroundStyle(.secondary) }
+                    } else if m.limpiezas.isEmpty {
+                        Label("No hay herramientas que limpiar", systemImage: "checkmark.seal").foregroundStyle(.secondary)
+                    } else {
+                        ForEach(m.limpiezas) { FilaLimpieza(l: $0) }
+                    }
+                } header: {
+                    Text("Limpiezas de apps")
+                } footer: {
+                    Text("Las hace la propia herramienta de cada app: borra solo lo que no hace falta y todo sigue funcionando.")
+                        .foregroundStyle(.secondary)
+                }
+
+                Section {
                     if m.buscandoCaches {
                         HStack { ProgressView().controlSize(.small); Text("Midiendo las cachés…").foregroundStyle(.secondary) }
                     } else if m.caches.isEmpty {
@@ -148,7 +164,7 @@ struct VistaCaches: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button { m.buscarCaches() } label: { Image(systemName: "arrow.clockwise") }
+                Button { m.buscarCaches(); m.medirLimpiezas() } label: { Image(systemName: "arrow.clockwise") }
                     .help("Volver a medir")
                     .disabled(m.buscandoCaches)
                 Button(role: .destructive) { m.borrarCaches() } label: {

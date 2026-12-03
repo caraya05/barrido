@@ -40,6 +40,7 @@ Alternativa gratuita a AppCleaner y a la función de desinstalar de CleanMyMac.
 - Muestra **cuánto ocupa cada cosa** y cuánto vas a liberar; puedes desmarcar lo que quieras conservar.
 - Si la app está abierta, te ofrece cerrarla antes.
 - **Limpiar cachés** (botón de la barra de arriba): ve qué cachés ocupan más espacio, de mayor a menor, y bórralas. Las apps las vuelven a crear cuando las necesitan.
+- **Limpiezas de apps**, en la misma pantalla: deja que la propia herramienta borre lo que sobra y todo sigue funcionando. Docker (caché de compilación, imágenes y contenedores sin usar, volúmenes sin usar), npm, pnpm, Homebrew y simuladores de Xcode que ya no sirven.
 
 ## Hecho con cuidado
 

@@ -32,6 +32,9 @@ final class Modelo: ObservableObject {
     @Published var viendoCaches = false
     @Published var caches: [Cache] = []
     @Published var buscandoCaches = false
+    @Published var limpiezas: [Limpieza] = []
+    @Published var midiendoLimpiezas = false
+    @Published var limpiando: String?
 
     var elegida: AppInstalada? { apps.first { $0.url == elegidaID } }
 
@@ -386,6 +389,14 @@ struct Detalle: View {
                 } header: {
                     Text("Archivos que deja escondidos")
                 } footer: {
+                    if m.restos.contains(where: { $0.marcado && $0.url.path.contains("/Library/Containers/") }) && !tieneAccesoTotal() {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("macOS protege los contenedores de las apps: para borrarlos, Barrido necesita Acceso total al disco. Actívalo, cierra Barrido y vuelve a abrirlo.")
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button("Abrir Acceso total al disco") { abrirAccesoTotal() }.buttonStyle(.link)
+                        }
+                        .foregroundStyle(.orange)
+                    }
                     if m.restos.contains(where: \.necesitaAdmin) {
                         Text("Los marcados con candado están en la carpeta del sistema: el Finder te pedirá tu contraseña.")
                             .foregroundStyle(.secondary)
