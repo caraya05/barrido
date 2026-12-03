@@ -42,8 +42,7 @@ extension Modelo {
             carpetas.append((u, nil))
         }
         // Cachés de herramientas de programación que suelen crecer mucho.
-        for (ruta, nombre) in [("Library/Developer/Xcode/DerivedData", "Xcode: compilaciones"),
-                               ("Library/Developer/CoreSimulator/Caches", "Simuladores: caché")] {
+        for (ruta, nombre) in [("Library/Developer/Xcode/DerivedData", "Xcode: compilaciones")] {
             let u = casa.appendingPathComponent(ruta)
             if fm.fileExists(atPath: u.path) { carpetas.append((u, nombre)) }
         }

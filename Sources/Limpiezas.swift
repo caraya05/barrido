@@ -131,16 +131,6 @@ extension Modelo {
                                 comandos: [[brew, "cleanup", "--prune=all", "-s"]]))
         }
 
-        if fm.fileExists(atPath: casa.appendingPathComponent("Library/Developer/CoreSimulator/Devices").path) {
-            let (_, texto) = ejecutar(["/usr/bin/xcrun", "simctl", "list", "devices", "unavailable"])
-            let n = texto.split(separator: "\n").filter { $0.contains("(unavailable") }.count
-            if n > 0 {
-                res.append(Limpieza(id: "simuladores", nombre: "Xcode: simuladores que ya no sirven",
-                                    detalle: "\(n) simulador(es) de versiones de iOS que ya no tienes instaladas.",
-                                    app: nil, simbolo: "iphone", tamano: nil,
-                                    comandos: [["/usr/bin/xcrun", "simctl", "delete", "unavailable"]]))
-            }
-        }
         return res
     }
 
