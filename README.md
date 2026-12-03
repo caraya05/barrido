@@ -14,6 +14,17 @@
   · macOS 26 o posterior · Apple silicon e Intel · Gratis y de código abierto
 </p>
 
+<p align="center">
+  <a href="https://github.com/caraya05/barrido/releases/latest"><img src="https://img.shields.io/github/v/release/caraya05/barrido?label=versi%C3%B3n&color=orange" alt="Versión"></a>
+  <a href="https://github.com/caraya05/barrido/releases"><img src="https://img.shields.io/github/downloads/caraya05/barrido/total?label=descargas" alt="Descargas"></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple" alt="macOS 26 o posterior">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT"></a>
+</p>
+
+<p align="center">
+  <img src="docs/ventana.png" width="820" alt="Barrido mostrando una app y los archivos que deja escondidos">
+</p>
+
 ---
 
 ## El problema
@@ -50,6 +61,14 @@ Alternativa gratuita a AppCleaner y a la función de desinstalar de CleanMyMac.
 - Para mover a la Papelera otras apps y sus datos, macOS puede pedirte permiso de **Gestión de apps** o acceso a **datos de otras apps**. Es normal: es lo que te protege de programas que tocan tus apps sin avisar.
 - **Nada sale de tu Mac**: sin internet, sin cuentas, sin estadísticas.
 
+## Preguntas frecuentes
+
+- **¿Por qué macOS dice que no puede comprobar la app?** Porque no está firmada con una cuenta de desarrollador de pago de Apple (cuesta 99 $ al año). El código está aquí, a la vista. Ábrela una vez con «Abrir igualmente» (ver arriba) y no vuelve a preguntar.
+- **¿Cómo la actualizo?** Descarga la versión nueva y reemplaza la app en **Aplicaciones**. Tus datos y ajustes se conservan.
+- **¿Cómo la desinstalo?** Ciérrala y arrástrala a la Papelera.
+- **¿Puede borrar algo que no debe?** Barrido solo marca archivos cuyo nombre coincide exactamente con el identificador de la app, y todo va a la Papelera. Revisa la lista antes de pulsar **Desinstalar** y desmarca lo que quieras conservar.
+- **¿Y las apps de la App Store?** También se pueden desinstalar; macOS puede pedirte tu contraseña.
+
 ## Compilar desde el código
 
 ```bash
@@ -62,12 +81,14 @@ open build/Barrido.app
 
 ## Más apps de la misma familia
 
-| | |
-|---|---|
-| [**Faro**](https://github.com/caraya05/faro) | Recordatorios a pantalla completa que no se te escapan. |
-| [**Transforma**](https://github.com/caraya05/transforma) | Convierte fotos, vídeos y audio arrastrando y soltando. |
-| [**Folio**](https://github.com/caraya05/folio) | Une, ordena, firma y comprime PDFs. |
-| [**Burbuja**](https://github.com/caraya05/burbuja) | Graba tu pantalla con tu cámara en una burbuja. |
+Todas gratis, de código abierto y sin enviar nada a internet.
+
+| | | |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/caraya05/faro/main/docs/icono.png" width="40" alt=""> | [**Faro**](https://github.com/caraya05/faro) | Avisos a pantalla completa que no se te escapan. |
+| <img src="https://raw.githubusercontent.com/caraya05/transforma/main/docs/icono.png" width="40" alt=""> | [**Transforma**](https://github.com/caraya05/transforma) | Convierte fotos, vídeos y audio arrastrando y soltando. |
+| <img src="https://raw.githubusercontent.com/caraya05/folio/main/docs/icono.png" width="40" alt=""> | [**Folio**](https://github.com/caraya05/folio) | Une, ordena, firma y comprime PDFs. |
+| <img src="https://raw.githubusercontent.com/caraya05/burbuja/main/docs/icono.png" width="40" alt=""> | [**Burbuja**](https://github.com/caraya05/burbuja) | Graba tu pantalla con tu cámara en una burbuja. |
 
 ## Licencia
 
