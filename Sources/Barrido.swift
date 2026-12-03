@@ -212,13 +212,7 @@ final class Modelo: ObservableObject {
                 let fallidos = pendientes.filter { fm.fileExists(atPath: $0.path) }
                 await MainActor.run {
                     let m = Modelo.compartido
-                    if fallidos.isEmpty {
-                        avisar("«\(app.nombre)» desinstalada", "Se movieron \(urls.count) elementos a la Papelera (\(total)).")
-                    } else {
-                        let lista = fallidos.prefix(6).map { "• " + rutaCorta($0) }.joined(separator: "\n")
-                        avisar("Algunos elementos no se pudieron mover",
-                               "No se pudieron mover a la Papelera:\n\(lista)\n\n\(error ?? "")\n\nSi cancelaste la contraseña o el permiso para usar el Finder, vuelve a intentarlo. El permiso se puede dar en Ajustes del Sistema › Privacidad y seguridad › Automatización.")
-                    }
+                    informar(app: app, urls: urls, fallidos: fallidos, total: total, error: error)
                     if !FileManager.default.fileExists(atPath: app.url.path) {
                         m.apps.removeAll { $0.url == app.url }
                         m.elegidaID = nil
@@ -239,6 +233,39 @@ final class Modelo: ObservableObject {
         } else {
             avisar("No se puede desinstalar", "Las apps de Apple vienen con macOS y están protegidas.")
         }
+    }
+}
+
+/// Cuenta cómo fue la desinstalación, en palabras claras, y qué hacer con lo que quedó.
+@MainActor
+func informar(app: AppInstalada, urls: [URL], fallidos: [URL], total: String, error: String?) {
+    let appQuitada = !fallidos.contains(app.url)
+    if fallidos.isEmpty {
+        avisar("«\(app.nombre)» desinstalada", "Se movieron \(urls.count) elementos a la Papelera (\(total)).")
+        return
+    }
+    if error?.contains("Cancelaste") == true || error?.contains("permiso para usar el Finder") == true {
+        avisar(appQuitada ? "«\(app.nombre)» desinstalada, pero quedaron archivos" : "No se pudo desinstalar «\(app.nombre)»",
+               "\(error!) Vuelve a intentarlo. El permiso para usar el Finder está en Ajustes del Sistema › Privacidad y seguridad › Automatización.")
+        return
+    }
+    let lista = fallidos.prefix(6).map { "• " + rutaCorta($0) }.joined(separator: "\n")
+    let protegidos = fallidos.contains { $0.path.contains("/Library/Containers/") || $0.path.contains("/Library/Group Containers/") }
+    let a = NSAlert()
+    a.messageText = appQuitada ? "«\(app.nombre)» desinstalada, pero quedaron archivos" : "No se pudo desinstalar «\(app.nombre)»"
+    if protegidos {
+        a.informativeText = "macOS protege los datos de las apps (sus contenedores) y no dejó moverlos:\n\(lista)\n\nPara que Barrido pueda borrarlos, actívalo en Ajustes del Sistema › Privacidad y seguridad › Acceso total al disco y vuelve a intentarlo. Ocupan poco: también puedes dejarlos."
+        a.addButton(withTitle: "Abrir Acceso total al disco")
+        a.addButton(withTitle: "Ahora no")
+        if a.runModal() == .alertFirstButtonReturn,
+           let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+            NSWorkspace.shared.open(u)
+        }
+    } else {
+        a.informativeText = "macOS no dejó moverlos a la Papelera:\n\(lista)\n\nPuedes intentarlo desde el Finder."
+        a.addButton(withTitle: "Mostrar en el Finder")
+        a.addButton(withTitle: "Aceptar")
+        if a.runModal() == .alertFirstButtonReturn { mostrarEnFinder(fallidos) }
     }
 }
 

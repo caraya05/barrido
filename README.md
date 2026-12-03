@@ -47,7 +47,7 @@ Alternativa gratuita a AppCleaner y a la función de desinstalar de CleanMyMac.
 - **Solo coincidencias exactas** con el identificador de la app (y de sus extensiones internas). Si no está seguro de que algo es de esa app, **no lo marca**. Por eso puede dejar alguna carpeta con un nombre distinto; mejor eso que borrar algo de otra app.
 - **Las apps de Apple no aparecen**: vienen con macOS y están protegidas.
 - Lo que está en la carpeta del sistema se marca con 🔒: el Finder te pedirá tu contraseña.
-- **Apps instaladas como administrador** (por ejemplo, desde un instalador .pkg) o datos protegidos: si macOS no deja moverlos a Barrido, se los pasa al **Finder**, que te pide la contraseña. La primera vez macOS te preguntará si Barrido puede usar el Finder: di que sí.
+- **Apps instaladas como administrador** (por ejemplo, desde un instalador .pkg) o datos protegidos: si macOS no deja moverlos a Barrido, se los pasa al **Finder**, que te pide la contraseña. La primera vez macOS te preguntará si Barrido puede usar el Finder: di que sí. Los contenedores de las apps de la App Store solo se pueden borrar si le das a Barrido **Acceso total al disco** (Barrido te lleva a ese ajuste).
 
 ## Instalación
 
