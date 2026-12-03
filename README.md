@@ -39,13 +39,15 @@ Alternativa gratuita a AppCleaner y a la función de desinstalar de CleanMyMac.
 - Encuentra sus restos en la Biblioteca: datos de la app, caché, preferencias, contenedores, estado guardado, registros, datos web, cookies, arranque automático y ayudantes del sistema.
 - Muestra **cuánto ocupa cada cosa** y cuánto vas a liberar; puedes desmarcar lo que quieras conservar.
 - Si la app está abierta, te ofrece cerrarla antes.
+- **Limpiar cachés** (botón de la barra de arriba): ve qué cachés ocupan más espacio, de mayor a menor, y bórralas. Las apps las vuelven a crear cuando las necesitan.
 
 ## Hecho con cuidado
 
 - **Todo va a la Papelera**, nunca se borra directamente: si te arrepientes, lo recuperas.
 - **Solo coincidencias exactas** con el identificador de la app (y de sus extensiones internas). Si no está seguro de que algo es de esa app, **no lo marca**. Por eso puede dejar alguna carpeta con un nombre distinto; mejor eso que borrar algo de otra app.
 - **Las apps de Apple no aparecen**: vienen con macOS y están protegidas.
-- Lo que está en la carpeta del sistema se marca con 🔒: macOS te pedirá tu contraseña.
+- Lo que está en la carpeta del sistema se marca con 🔒: el Finder te pedirá tu contraseña.
+- **Apps instaladas como administrador** (por ejemplo, desde un instalador .pkg) o datos protegidos: si macOS no deja moverlos a Barrido, se los pasa al **Finder**, que te pide la contraseña. La primera vez macOS te preguntará si Barrido puede usar el Finder: di que sí.
 
 ## Instalación
 

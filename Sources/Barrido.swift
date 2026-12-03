@@ -29,6 +29,9 @@ final class Modelo: ObservableObject {
     @Published var tamanoApp: Int64 = 0
     @Published var buscando = false
     @Published var cargandoLista = true
+    @Published var viendoCaches = false
+    @Published var caches: [Cache] = []
+    @Published var buscandoCaches = false
 
     var elegida: AppInstalada? { apps.first { $0.url == elegidaID } }
 
@@ -199,23 +202,30 @@ final class Modelo: ObservableObject {
         }
 
         let urls = [app.url] + marcados.map(\.url)
-        NSWorkspace.shared.recycle(urls) { movidos, error in
-            Task { @MainActor in
-                let m = Modelo.compartido
-                let fallidos = urls.filter { movidos[$0] == nil }
-                if fallidos.isEmpty {
-                    avisar("«\(app.nombre)» desinstalada", "Se movieron \(urls.count) elementos a la Papelera (\(total)).")
-                } else {
-                    let lista = fallidos.prefix(6).map { "• " + rutaCorta($0) }.joined(separator: "\n")
-                    avisar("Algunos elementos no se pudieron mover",
-                           "macOS no dio permiso para:\n\(lista)\n\n\(error?.localizedDescription ?? "")\n\nPuedes darle a Barrido permiso en Ajustes del Sistema › Privacidad y seguridad › Gestión de apps.")
-                }
-                if movidos[app.url] != nil {
-                    m.apps.removeAll { $0.url == app.url }
-                    m.elegidaID = nil
-                    m.restos = []
-                } else {
-                    m.analizar()
+        NSWorkspace.shared.recycle(urls) { movidos, _ in
+            let pendientes = urls.filter { movidos[$0] == nil }
+            // Lo que macOS no deja mover a Barrido (apps instaladas como administrador, contenedores
+            // protegidos, carpetas del sistema) se lo pasamos al Finder: él pide la contraseña si hace falta.
+            Task.detached(priority: .userInitiated) {
+                let error = pendientes.isEmpty ? nil : papeleraConFinder(pendientes)
+                let fm = FileManager.default
+                let fallidos = pendientes.filter { fm.fileExists(atPath: $0.path) }
+                await MainActor.run {
+                    let m = Modelo.compartido
+                    if fallidos.isEmpty {
+                        avisar("«\(app.nombre)» desinstalada", "Se movieron \(urls.count) elementos a la Papelera (\(total)).")
+                    } else {
+                        let lista = fallidos.prefix(6).map { "• " + rutaCorta($0) }.joined(separator: "\n")
+                        avisar("Algunos elementos no se pudieron mover",
+                               "No se pudieron mover a la Papelera:\n\(lista)\n\n\(error ?? "")\n\nSi cancelaste la contraseña o el permiso para usar el Finder, vuelve a intentarlo. El permiso se puede dar en Ajustes del Sistema › Privacidad y seguridad › Automatización.")
+                    }
+                    if !FileManager.default.fileExists(atPath: app.url.path) {
+                        m.apps.removeAll { $0.url == app.url }
+                        m.elegidaID = nil
+                        m.restos = []
+                    } else {
+                        m.analizar()
+                    }
                 }
             }
         }
@@ -230,6 +240,34 @@ final class Modelo: ObservableObject {
             avisar("No se puede desinstalar", "Las apps de Apple vienen con macOS y están protegidas.")
         }
     }
+}
+
+/// Mueve a la Papelera con el Finder. Devuelve el error, si lo hubo.
+nonisolated func papeleraConFinder(_ urls: [URL]) -> String? {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    // Las rutas van como argumentos, nunca dentro del texto del script.
+    p.arguments = ["-e", """
+        on run rutas
+            set lista to {}
+            repeat with r in rutas
+                set end of lista to (POSIX file (r as text))
+            end repeat
+            with timeout of 600 seconds
+                tell application "Finder" to delete lista
+            end timeout
+        end run
+        """] + urls.map(\.path)
+    let err = Pipe()
+    p.standardError = err
+    p.standardOutput = FileHandle.nullDevice
+    do { try p.run() } catch { return error.localizedDescription }
+    p.waitUntilExit()
+    guard p.terminationStatus != 0 else { return nil }
+    let texto = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    if texto.contains("-128") { return "Cancelaste la contraseña." }
+    if texto.contains("-1743") { return "Barrido no tiene permiso para usar el Finder." }
+    return texto.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 // MARK: - Vistas
@@ -253,7 +291,9 @@ struct VistaPrincipal: View {
             .navigationSplitViewColumnWidth(min: 230, ideal: 260)
         } detail: {
             Group {
-                if let app = m.elegida {
+                if m.viendoCaches {
+                    VistaCaches()
+                } else if let app = m.elegida {
                     Detalle(app: app)
                 } else {
                     ZonaSoltar(icono: "sparkles", titulo: "Elige una app para desinstalar",
@@ -267,8 +307,13 @@ struct VistaPrincipal: View {
         .frame(minWidth: 820, minHeight: 540)
         .tint(Color(red: 0.12, green: 0.65, blue: 0.48))
         .containerBackground(.ultraThinMaterial, for: .window)
-        .onChange(of: m.elegidaID) { _, _ in m.analizar() }
+        .onChange(of: m.elegidaID) { _, nueva in
+            if nueva != nil { m.viendoCaches = false }
+            m.analizar()
+        }
         .toolbar {
+            Button { m.abrirCaches() } label: { Label("Limpiar cachés", systemImage: "bubbles.and.sparkles") }
+                .help("Ver qué cachés ocupan más espacio y borrarlas")
             Button { m.cargarApps() } label: { Label("Actualizar lista", systemImage: "arrow.clockwise") }
         }
     }
@@ -315,7 +360,7 @@ struct Detalle: View {
                     Text("Archivos que deja escondidos")
                 } footer: {
                     if m.restos.contains(where: \.necesitaAdmin) {
-                        Text("Los marcados con candado están en la carpeta del sistema: macOS te pedirá tu contraseña.")
+                        Text("Los marcados con candado están en la carpeta del sistema: el Finder te pedirá tu contraseña.")
                             .foregroundStyle(.secondary)
                     }
                 }
