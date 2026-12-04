@@ -29,12 +29,23 @@ final class Modelo: ObservableObject {
     @Published var tamanoApp: Int64 = 0
     @Published var buscando = false
     @Published var cargandoLista = true
-    @Published var viendoCaches = false
+    @Published var vista: Herramienta?
     @Published var caches: [Cache] = []
     @Published var buscandoCaches = false
     @Published var limpiezas: [Limpieza] = []
     @Published var midiendoLimpiezas = false
     @Published var limpiando: String?
+    @Published var yaMirado = Set<Herramienta>()
+    @Published var huerfanos: [Huerfano] = []
+    @Published var buscandoHuerfanos = false
+    @Published var dormidas: [AppDormida] = []
+    @Published var buscandoDormidas = false
+    @Published var mesesSinUso = 6
+    @Published var grandes: [Grande] = []
+    @Published var descargas: [Grande] = []
+    @Published var buscandoGrandes = false
+    @Published var minimoGrande: Int64 = 500_000_000
+    @Published var diasDescargas = 90
 
     var elegida: AppInstalada? { apps.first { $0.url == elegidaID } }
 
@@ -321,8 +332,13 @@ struct VistaPrincipal: View {
             .navigationSplitViewColumnWidth(min: 230, ideal: 260)
         } detail: {
             Group {
-                if m.viendoCaches {
-                    VistaCaches()
+                if let h = m.vista {
+                    switch h {
+                    case .caches: VistaCaches()
+                    case .restos: VistaHuerfanos()
+                    case .sinUsar: VistaSinUsar()
+                    case .grandes: VistaGrandes()
+                    }
                 } else if let app = m.elegida {
                     Detalle(app: app)
                 } else {
@@ -338,12 +354,18 @@ struct VistaPrincipal: View {
         .tint(Color(red: 0.12, green: 0.65, blue: 0.48))
         .containerBackground(.ultraThinMaterial, for: .window)
         .onChange(of: m.elegidaID) { _, nueva in
-            if nueva != nil { m.viendoCaches = false }
+            if nueva != nil { m.vista = nil }
             m.analizar()
         }
         .toolbar {
             Button { m.abrirCaches() } label: { Label("Limpiar cachés", systemImage: "bubbles.and.sparkles") }
                 .help("Ver qué cachés ocupan más espacio y borrarlas")
+            Button { m.abrir(.restos) } label: { Label("Restos de apps borradas", systemImage: "archivebox") }
+                .help("Archivos que dejaron apps que ya no están en el Mac")
+            Button { m.abrir(.sinUsar) } label: { Label("Apps que no usas", systemImage: "moon.zzz") }
+                .help("Apps que no abres desde hace meses, con lo que ocupan")
+            Button { m.abrir(.grandes) } label: { Label("Archivos grandes", systemImage: "externaldrive") }
+                .help("Archivos enormes y descargas viejas que quizá ya no necesitas")
             Button { m.cargarApps() } label: { Label("Actualizar lista", systemImage: "arrow.clockwise") }
         }
     }

@@ -40,7 +40,10 @@ Alternativa gratuita a AppCleaner y a la función de desinstalar de CleanMyMac.
 - Muestra **cuánto ocupa cada cosa** y cuánto vas a liberar; puedes desmarcar lo que quieras conservar.
 - Si la app está abierta, te ofrece cerrarla antes.
 - **Limpiar cachés** (botón de la barra de arriba): ve qué cachés ocupan más espacio, de mayor a menor, y bórralas. Las apps las vuelven a crear cuando las necesitan.
-- **Limpiezas de apps**, en la misma pantalla: deja que la propia herramienta borre lo que sobra y todo sigue funcionando. Docker (caché de compilación, imágenes y contenedores sin usar, volúmenes sin usar), npm, pnpm y Homebrew.
+- **Restos de apps borradas**: lo que dejaron en la Biblioteca apps que ya no están en el Mac (porque las borraste arrastrándolas a la Papelera). Solo aparece lo que lleva el identificador de una app que no está instalada, de una empresa de la que no tienes ninguna otra app, y que nada ha tocado en la última semana. Viene todo sin marcar: revisas y eliges.
+- **Apps que no usas**: las que no abres desde hace 3, 6 o 12 meses, con lo que ocupan. Un botón te lleva a desinstalarlas con todos sus restos.
+- **Archivos grandes**: las descargas viejas que no has abierto en meses y los archivos enormes de tu carpeta personal, de mayor a menor.
+- **Limpiezas de apps**, en la misma pantalla de las cachés: deja que la propia herramienta borre lo que sobra y todo sigue funcionando. Docker (caché de compilación, imágenes y contenedores sin usar, volúmenes sin usar), npm, pnpm y Homebrew.
 
 ## Hecho con cuidado
 
@@ -103,6 +106,6 @@ Todas gratis, de código abierto y sin enviar nada a internet.
 <details>
 <summary><b>English</b></summary>
 
-**Barrido** fully uninstalls Mac apps: it finds the leftovers they keep in your Library (caches, preferences, containers, saved state, logs, launch agents…) using exact bundle-ID matches only, shows their size, and moves everything to the **Trash** (never deletes permanently). Apple apps are excluded. No network, no tracking. macOS 26+, universal. [Download](https://github.com/caraya05/barrido/releases/latest/download/Barrido.zip). MIT license.
+**Barrido** fully uninstalls Mac apps: it finds the leftovers they keep in your Library (caches, preferences, containers, saved state, logs, launch agents…) using exact bundle-ID matches only, shows their size, and moves everything to the **Trash** (never deletes permanently). It also finds leftovers of apps you already deleted, apps you haven't opened in months (with their size), old downloads and huge files, and cleans caches. Apple apps are excluded. No network, no tracking. macOS 26+, universal. [Download](https://github.com/caraya05/barrido/releases/latest/download/Barrido.zip). MIT license.
 
 </details>

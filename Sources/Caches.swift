@@ -15,7 +15,7 @@ struct Cache: Identifiable, Hashable {
 extension Modelo {
     func abrirCaches() {
         elegidaID = nil
-        viendoCaches = true
+        vista = .caches
         if caches.isEmpty && !buscandoCaches { buscarCaches() }
         if limpiezas.isEmpty && !midiendoLimpiezas { medirLimpiezas() }
     }
