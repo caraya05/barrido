@@ -45,6 +45,10 @@ Alternativa gratuita a AppCleaner y a la función de desinstalar de CleanMyMac.
 - **Archivos grandes**: las descargas viejas que no has abierto en meses y los archivos enormes de tu carpeta personal, de mayor a menor.
 - **Limpiezas de apps**, en la misma pantalla de las cachés: deja que la propia herramienta borre lo que sobra y todo sigue funcionando. Docker (caché de compilación, imágenes y contenedores sin usar, volúmenes sin usar), npm, pnpm y Homebrew.
 
+<p align="center">
+  <img src="docs/sin-usar.png" width="720" alt="Barrido mostrando las apps que no se abren desde hace meses">
+</p>
+
 ## Hecho con cuidado
 
 - **Todo va a la Papelera**, nunca se borra directamente: si te arrepientes, lo recuperas.
