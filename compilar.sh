@@ -12,7 +12,7 @@ rm -rf build/Barrido.app build/obj
 mkdir -p build/Barrido.app/Contents/MacOS build/Barrido.app/Contents/Resources build/obj
 
 for ARQ in arm64 x86_64; do
-  echo "Compilando para $ARQ…"
+  echo "Compilando para ${ARQ}…"
   swiftc -O -parse-as-library -swift-version 5 \
     -target "$ARQ-apple-macos26.0" \
     -file-prefix-map "$PWD=." -debug-prefix-map "$PWD=." \
