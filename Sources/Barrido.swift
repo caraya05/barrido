@@ -367,7 +367,6 @@ struct VistaPrincipal: View {
             Button { m.abrir(.grandes) } label: { Label("Archivos grandes", systemImage: "externaldrive") }
                 .help("Archivos enormes y descargas viejas que quizá ya no necesitas")
             Button { m.cargarApps() } label: { Label("Actualizar lista", systemImage: "arrow.clockwise") }
-            BotonMarcaDesarrollador()
         }
     }
 }
@@ -494,5 +493,6 @@ struct BarridoApp: App {
                 .onAppear { if modelo.apps.isEmpty { modelo.cargarApps() } }
         }
         .defaultSize(width: 920, height: 620)
+        .commands { ComandosAcercaDe() }
     }
 }
