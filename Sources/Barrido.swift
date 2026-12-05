@@ -367,6 +367,7 @@ struct VistaPrincipal: View {
             Button { m.abrir(.grandes) } label: { Label("Archivos grandes", systemImage: "externaldrive") }
                 .help("Archivos enormes y descargas viejas que quizá ya no necesitas")
             Button { m.cargarApps() } label: { Label("Actualizar lista", systemImage: "arrow.clockwise") }
+            BotonMarcaDesarrollador()
         }
     }
 }
